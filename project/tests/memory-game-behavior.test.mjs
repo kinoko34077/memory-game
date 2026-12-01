@@ -525,7 +525,7 @@ test('uniform shuffle samples without biasing sort and preserves source/ascendin
     env.mode.value = 'random';
     env.start(2);
     const randomCards = env.board.children;
-    assert.deepEqual(randomCards.map(card => card.dataset.value), ['2', 'C', '3', 'B']);
+    assert.deepEqual(randomCards.map(card => card.dataset.value), ['3', 'A', '1', 'C']);
     assert.deepEqual(randomCards.map(card => card.dataset.pairId), ['pair-0', 'pair-1', 'pair-1', 'pair-0']);
     env.mode.value = 'ascending';
     env.start(2);
@@ -534,6 +534,57 @@ test('uniform shuffle samples without biasing sort and preserves source/ascendin
     env.start(1);
     assert.deepEqual(env.board.children.map(card => card.dataset.value), ['1', 'A'],
       'single-pair board must remain playable and shuffled');
+  } finally {
+    Math.random = previousRandom;
+  }
+});
+
+test('partial random sampling chooses every ordered pair of distinct source rows', async () => {
+  const env = await boot({ defaultPairText: 'A,1\nB,2\nC,3\n' });
+  await env.settle();
+  const previousRandom = Math.random;
+  const samples = new Set();
+  try {
+    env.mode.value = 'random';
+    for (let first = 0; first < 3; first++) {
+      for (let second = 0; second < 2; second++) {
+        let calls = 0;
+        Math.random = () => [first / 3, second / 2][calls++] ?? 0;
+        env.start(2);
+        assert.equal(calls, 5, 'two sample choices plus three card swaps');
+        const selected = [0, 1].map(id => env.board.children
+          .filter(card => card.dataset.pairId === 'pair-' + id)
+          .map(card => card.dataset.value).sort().join(','));
+        samples.add(selected.join('|'));
+      }
+    }
+    assert.equal(samples.size, 6);
+    assert.deepEqual([...samples].sort(), ['1,A|2,B', '1,A|3,C', '2,B|1,A', '2,B|3,C', '3,C|1,A', '3,C|2,B']);
+  } finally {
+    Math.random = previousRandom;
+  }
+});
+
+test('small selection avoids shuffling unselected rows and MAX still shuffles all', async () => {
+  const env = await boot({ defaultPairText: Array.from({length: 1000}, (_, i) => 'W' + i + ',R' + i).join('\n') });
+  await env.settle();
+  const previousRandom = Math.random;
+  let calls = 0;
+  Math.random = () => { calls++; return 0; };
+  try {
+    env.mode.value = 'random';
+    env.start(3);
+    assert.equal(env.board.children.length, 6);
+    assert.equal(calls, 8, 'three selected rows plus five card swaps');
+    calls = 0;
+    env.start('max');
+    assert.equal(env.board.children.length, 2000);
+    assert.equal(calls, 2998, '999 row swaps plus 1999 card swaps');
+    calls = 0;
+    env.mode.value = 'ascending';
+    env.start(3);
+    assert.equal(calls, 5);
+    assert.deepEqual(env.board.children.map(card => card.dataset.value).sort(), ['R0','R1','R2','W0','W1','W2']);
   } finally {
     Math.random = previousRandom;
   }

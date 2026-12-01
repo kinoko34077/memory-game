@@ -39,13 +39,16 @@ function logDebug(message, ...optional) {
 }
 
 // Fisher–Yates: 比較関数に乱数を渡さず、元のペア配列を破壊しない。
-function shuffledCopy(items) {
+function shuffledCopy(items, count = items.length) {
   const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
+  // 末尾の確定済み領域だけで必要数の一様な非復元抽出が成立する。
+  const selectedCount = Math.max(0, Math.min(result.length, count || 0));
+  const start = result.length - selectedCount;
+  for (let i = result.length - 1; i >= Math.max(1, start); i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
-  return result;
+  return start === 0 ? result : result.slice(start);
 }
 
 function logUserAction(text) {
@@ -447,7 +450,7 @@ startButton.addEventListener('click', () => {
   if (mode === 'ascending') {
     selectedPairs = pairs.slice(0, pairCount);
   } else {
-    selectedPairs = shuffledCopy(pairs).slice(0, pairCount);
+    selectedPairs = shuffledCopy(pairs, pairCount);
   }
 
   const gamePairs = selectedPairs.flatMap(([word, reading], pairIndex) => {
