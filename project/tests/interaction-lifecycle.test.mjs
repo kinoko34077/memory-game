@@ -279,8 +279,15 @@ test('completed cards cannot be activated again or interfere with another pair',
   const firstId = env.board.children[0].dataset.pairId;
   const matched = env.board.children.filter(card => card.dataset.pairId === firstId);
   const remaining = env.board.children.filter(card => card.dataset.pairId !== firstId);
+  let boardScans = 0;
+  const cards = env.board.children;
+  cards[Symbol.iterator] = function () {
+    boardScans++;
+    return Array.prototype[Symbol.iterator].call(this);
+  };
   matched[0].click();
   matched[1].click();
+  assert.equal(env.intervals.size, 1, 'a non-final match must keep the timer active');
 
   // Native keyboard activation reaches the click handler independently of CSS
   // pointer-events. Also check directly dispatched events, even on disabled cards.
@@ -289,6 +296,12 @@ test('completed cards cannot be activated again or interfere with another pair',
   remaining[0].click();
   matched[1].dispatch('click');
   remaining[1].click();
+  remaining[0].dispatch('click');
+  remaining[1].dispatch('click');
+  assert.equal(boardScans, 0, 'completion must not enumerate/copy the entire board');
+  delete cards[Symbol.iterator];
+  assert.equal(env.logArea.children.filter(entry => entry.textContent.includes('ゲーム完了')).length, 1,
+    'completion must be emitted exactly once');
 
   assert.ok(matched.every(card => card.disabled), 'matched buttons must leave the tab/activation path');
   assert.ok(matched.every(card => card.classList.contains('flipped')), 'completed cards must remain flipped');
@@ -297,6 +310,7 @@ test('completed cards cannot be activated again or interfere with another pair',
   assert.match(env.logArea.children.at(-1)?.textContent ?? '', /完了/);
   env.start(2);
   assert.ok(env.board.children.every(card => !card.disabled), 'a new round must remain fully operable');
+  assert.equal(env.intervals.size, 1, 'a new round must restart the timer');
 });
 
 test('pending default pair load disables Start without reporting a hard error', async () => {
