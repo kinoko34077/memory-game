@@ -32,7 +32,7 @@ let timeCounter = 0;
 let currentTimerMode = enumTimerMode.OFF;
 let settings = {};
 let revertTimeout = null;
-let roundCompleted = false;
+let remainingPairs = 0;
 
 function logDebug(message, ...optional) {
   if (DEBUG) console.log(`[DEBUG] ${message}`, ...optional);
@@ -237,13 +237,7 @@ function resetBoard() {
   lockBoard = false;
 }
 
-function isRoundComplete() {
-  return board.children.length > 0 && [...board.children].every(card => card.classList.contains('matched'));
-}
-
 function completeRound() {
-  if (roundCompleted) return;
-  roundCompleted = true;
   stopTimer();
   logUserAction('✅ ゲーム完了！');
 }
@@ -254,7 +248,7 @@ function setupBoard(gamePairs) {
     revertTimeout = null;
   }
   resetBoard();
-  roundCompleted = false;
+  remainingPairs = gamePairs.length / 2;
   stopTimer();
   board.innerHTML = '';
 
@@ -289,7 +283,7 @@ let firstCard = null;
 let lockBoard = false;
 
 function handleCardClick(e) {
-  if (lockBoard || roundCompleted) return;
+  if (lockBoard || remainingPairs === 0) return;
   const card = e.currentTarget;
   if (card.classList.contains('matched') || card.classList.contains('removed')) return;
 
@@ -320,7 +314,8 @@ function handleCardClick(e) {
     }
 
     resetBoard();
-    if (isRoundComplete()) completeRound();
+    remainingPairs--;
+    if (remainingPairs === 0) completeRound();
   } else {
     const previousCard = firstCard;
     lockBoard = true;
