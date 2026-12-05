@@ -46,9 +46,12 @@ export function setupSettingsPanel() {
   saveBtn.textContent = '保存';
   settingsPanel.appendChild(saveBtn);
   saveBtn.addEventListener('click', () => {
-    saveSettings();
-    console.log('[DEBUG] 設定を保存しました');
-    alert('設定を保存しました');
+    if (saveSettings()) {
+      console.log('[DEBUG] 設定を保存しました');
+      alert('設定を保存しました');
+    } else {
+      alert('設定を保存できませんでした。現在の設定は画面に保持されています。');
+    }
   });
 
   const exportBtn = document.createElement('button');
@@ -72,7 +75,7 @@ export function setupSettingsPanel() {
     reader.onload = () => {
       const iniText = reader.result;
       loadSettingsFromIni(iniText);
-      saveSettings();
+      if (!saveSettings()) alert('設定を保存できませんでした。現在の設定は画面に保持されています。');
     };
     reader.readAsText(file);
   });
@@ -85,8 +88,7 @@ export function setupSettingsPanel() {
 
   autosaveControls.forEach(el => {
     el.addEventListener('change', () => {
-      saveSettings();
-      console.log('[DEBUG] 設定変更を検知して保存');
+      if (saveSettings()) console.log('[DEBUG] 設定変更を検知して保存');
     });
   });
 
@@ -95,9 +97,9 @@ export function setupSettingsPanel() {
 }
 
 export function loadSettings() {
-  const saved = localStorage.getItem('memorySettings');
-  if (!saved) return;
   try {
+    const saved = localStorage.getItem('memorySettings');
+    if (!saved) return;
     const settings = JSON.parse(saved);
     const showRuby = document.getElementById('show-ruby');
     const enableTimer = document.getElementById('enable-timer');
@@ -116,8 +118,14 @@ export function loadSettings() {
 }
 
 export function saveSettings() {
-  const settings = getCurrentSettings();
-  localStorage.setItem('memorySettings', JSON.stringify(settings));
+  try {
+    const settings = getCurrentSettings();
+    localStorage.setItem('memorySettings', JSON.stringify(settings));
+    return true;
+  } catch {
+    console.warn('[WARN] 設定の保存に失敗しました');
+    return false;
+  }
 }
 
 export function getCurrentSettings() {
