@@ -161,12 +161,14 @@ async function boot({ defaultPairText = 'D,9\nE,8\n', deferDefaultFetch = false,
   add('div', 'settings-panel');
 
   const storage = new Map();
+  env.storage = storage;
   globalThis.document = env.document;
   globalThis.window = {
     innerWidth: 1200,
     addEventListener() {},
   };
   globalThis.localStorage = {
+    removeItem: key => storage.delete(key),
     getItem: key => {
       if (denyStorageRead) throw new Error('PRIVATE_STORAGE_READ_SENTINEL');
       return storage.get(key) ?? null;
@@ -613,7 +615,7 @@ test('settings storage denial preserves active controls and permits recovery', a
     const saveButton = env.document.getElementById('save-settings');
     const settingsFile = env.document.getElementById('load-settings-file');
     assert.match(JSON.stringify(emitted), /設定の読み込みに失敗しました/);
-    assert.doesNotMatch(JSON.stringify(emitted), /PRIVATE_STORAGE_READ_SENTINEL/);
+    assert.doesNotMatch(emitted.flat().map(String).join('\n'), /PRIVATE_STORAGE_READ_SENTINEL/);
     const workingSetItem = localStorage.setItem;
     font.value = '20';
     let lastSaved = null;
@@ -630,12 +632,15 @@ test('settings storage denial preserves active controls and permits recovery', a
     assert.ok(!env.alerts.includes('設定を保存しました'));
     assert.doesNotThrow(() => font.dispatch('change'));
     assert.equal(String(font.value), '22');
+    const beforeImportAlerts = env.alerts.length;
     settingsFile.files = [{ content: 'fontSize = 24\n' }];
     assert.doesNotThrow(() => settingsFile.dispatch('change'));
     assert.equal(String(font.value), '24');
+    assert.equal(env.alerts.length, beforeImportAlerts + 1);
     assert.match(env.alerts.at(-1), /保存できませんでした/);
     assert.equal(lastSaved, previousSaved);
-    const failedLogs = JSON.stringify(emitted);
+    assert.equal(env.storage.get('memorySettings'), previousSaved);
+    const failedLogs = emitted.flat().map(String).join('\n');
     assert.match(failedLogs, /設定の保存に失敗しました/);
     assert.doesNotMatch(failedLogs, /設定を保存しました|設定変更を検知して保存|PRIVATE_STORAGE_WRITE_SENTINEL/);
 
