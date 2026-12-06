@@ -40,10 +40,24 @@ function logDebug(message, ...optional) {
 
 // Fisher–Yates: 比較関数に乱数を渡さず、元のペア配列を破壊しない。
 function shuffledCopy(items, count = items.length) {
+  const selectedCount = Math.max(0, Math.min(items.length, count || 0));
+  if (selectedCount === 0) return [];
+  const start = items.length - selectedCount;
+  // 少数抽出では全件をコピーせず、未確定領域の交換位置だけを記録する。
+  // 末尾から確定する順序と乱数消費は密配列のFisher–Yatesと同じ。
+  if (Number.isInteger(selectedCount) && selectedCount * 4 <= items.length) {
+    const moved = new Map();
+    const selected = new Array(selectedCount);
+    for (let i = items.length - 1; i >= start; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      selected[i - start] = items[moved.get(j) ?? j];
+      if (j !== i) moved.set(j, moved.get(i) ?? i);
+      moved.delete(i);
+    }
+    return selected;
+  }
   const result = [...items];
   // 末尾の確定済み領域だけで必要数の一様な非復元抽出が成立する。
-  const selectedCount = Math.max(0, Math.min(result.length, count || 0));
-  const start = result.length - selectedCount;
   for (let i = result.length - 1; i >= Math.max(1, start); i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
