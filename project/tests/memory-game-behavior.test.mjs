@@ -653,3 +653,49 @@ test('settings storage denial preserves active controls and permits recovery', a
     console.warn = previousWarn;
   }
 });
+
+test('sparse pair sampling preserves exact dense shuffle order with only selected source reads', async () => {
+  const source = await fs.readFile(path.join(ROOT, 'main.js'), 'utf8');
+  const snippet = source.slice(source.indexOf('function shuffledCopy('), source.indexOf('function logUserAction('));
+  const actual = random => new Function('Math', snippet + '\nreturn shuffledCopy;')({
+    random, floor: Math.floor, max: Math.max, min: Math.min
+  });
+  function dense(items, count, random) {
+    const result = [...items];
+    const start = result.length - Math.max(0, Math.min(result.length, count || 0));
+    for (let i = result.length - 1; i >= Math.max(1, start); i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return start === 0 ? result : result.slice(start);
+  }
+  for (const n of [0, 1, 4, 8, 12, 50, 100, 1000]) {
+    const items = Object.freeze(Array.from({ length: n }, (_, i) => Object.freeze({ i })));
+    for (const k of [0, 1, 3, 50, Math.floor(n / 4), Math.ceil(n / 4), n, n + 1, -1, NaN, 1.5]) {
+      for (const seed of [0, 1, 23, 999]) {
+        let left = seed, right = seed, oldCalls = 0, newCalls = 0;
+        const expected = dense(items, k, () => {
+          oldCalls++; left = (Math.imul(left, 1664525) + 1013904223) >>> 0; return left / 4294967296;
+        });
+        const selected = actual(() => {
+          newCalls++; right = (Math.imul(right, 1664525) + 1013904223) >>> 0; return right / 4294967296;
+        })(items, k);
+        assert.equal(newCalls, oldCalls);
+        assert.equal(selected.length, expected.length);
+        selected.forEach((item, i) => assert.equal(item, expected[i]));
+      }
+    }
+  }
+  let reads = 0;
+  const items = new Proxy(Array.from({ length: 10000 }, (_, i) => i), {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^[0-9]+$/.test(key)) reads++;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const expected = dense(items, 50, () => 0);
+  assert.equal(reads, 10000);
+  reads = 0;
+  assert.deepEqual(actual(() => 0)(items, 50), expected);
+  assert.equal(reads, 50);
+});
